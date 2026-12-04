@@ -78,6 +78,7 @@
       <property name="&lt;Super&gt;Return" type="string" value="exo-open --launch TerminalEmulator" />
       <property name="&lt;Super&gt;s" type="string" value="&quot;@HOME@/.local/bin/galinia-settings&quot;" />
       <property name="&lt;Super&gt;space" type="string" value="&quot;@HOME@/.local/bin/galinia-search&quot;" />
+      <property name="&lt;Super&gt;&lt;Shift&gt;w" type="string" value="&quot;@HOME@/.local/bin/galinia-wallpapers&quot;" />
     </property>
   </property>
   <property name="xfwm4" type="empty">

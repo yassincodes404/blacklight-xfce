@@ -11,12 +11,13 @@ on XFWM (X11) and labwc (Wayland).
 | Super + E | Open the preferred file manager |
 | Super + W | Open the preferred browser |
 | Super + S | Open Galinia Control Center |
+| Super + Shift + W | Open the wallpaper carousel overlay |
 | Super + Left / Right | Tile to the left or right half |
 | Super + Up / Down | Tile to the top or bottom half |
 | Super + keypad 1 / 3 / 7 / 9 | Tile to bottom-left / bottom-right / top-left / top-right |
 | Super + Shift + Up | Toggle maximize |
 | Super + Shift + F | Toggle fullscreen |
-| Alt + Tab | Switch windows |
+| Alt + Tab / Alt + Shift + Tab | Switch windows forward / backward |
 | Alt + F4 | Close the focused window |
 | Super + L | Lock the session |
 | Print or Super + Shift + S | Open Flameshot on X11 / native capture on Wayland to select and annotate a region |
@@ -55,3 +56,9 @@ updates when installed applications change.
 
 
 XFWM stores one binding per action. Do not add keypad aliases for the half-screen actions or a second maximize binding; duplicate actions can select a different shortcut when the keymap reloads.
+
+Wayland Alt+Tab uses labwc’s native thumbnail grid with app icons, titles and an
+accent selection border. No separate switcher service runs. The wallpaper carousel
+opens on demand; click a card to apply it, use arrow keys to browse, and press
+Enter to apply and close or Escape to close. Browse all opens the searchable
+image gallery; Undo restores the original wallpaper and slideshow settings.

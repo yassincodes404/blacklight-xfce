@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Galinia Wallpapers
+Comment=Browse and instantly apply desktop wallpapers
+Exec="@HOME@/.local/bin/galinia-wallpapers"
+Icon=preferences-desktop-wallpaper
+Categories=Settings;DesktopSettings;
+Terminal=false

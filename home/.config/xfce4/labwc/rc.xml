@@ -9,11 +9,15 @@
     <font name="Noto Sans" size="10" weight="semibold" />
     <titlebar>
       <layout>:iconify,max,close</layout>
-    <showTitle>no</showTitle></titlebar>
+      <showTitle>no</showTitle>
+    </titlebar>
+    <font place="OnScreenDisplay" name="Noto Sans" size="11" weight="bold" />
   </theme>
   <desktops number="1" />
   <keyboard>
-    <keybind key="C-S-Escape"><action name="Execute" command="sh -c &quot;~/.local/bin/galinia-task-manager&quot;" /></keybind>
+    <keybind key="C-S-Escape">
+      <action name="Execute" command="sh -c &quot;~/.local/bin/galinia-task-manager&quot;" />
+    </keybind>
     <default />
     <keybind key="Print">
       <action name="Execute" command="sh -c &quot;~/.local/bin/galinia-screenshot&quot;" />
@@ -27,16 +31,13 @@
     <keybind key="S-Print">
       <action name="Execute" command="sh -c &quot;~/.local/bin/galinia-screenshot --full&quot;" />
     </keybind>
-
     <keybind key="W-Return">
       <action name="Execute" command="exo-open --launch TerminalEmulator" />
     </keybind>
-
     <keybind key="W-F4">
       <action name="None" />
     </keybind>
     <numlock>on</numlock>
-
     <keybind key="XF86_AudioLowerVolume">
       <action name="Execute" command="amixer sset Master 5%-" />
     </keybind>
@@ -94,6 +95,12 @@
     <keybind key="A-F4">
       <action name="Close" />
     </keybind>
+    <keybind key="A-S-Tab">
+      <action name="PreviousWindow" />
+    </keybind>
+    <keybind key="W-S-w">
+      <action name="Execute" command="sh -c &quot;~/.local/bin/galinia-wallpapers&quot;" />
+    </keybind>
   </keyboard>
   <snapping>
     <range>10</range>
@@ -104,4 +111,7 @@
       <action name="AutoPlace" policy="center" />
     </windowRule>
   </windowRules>
+  <windowSwitcher preview="no" outlines="no" allWorkspaces="no" order="focus">
+    <osd show="yes" style="thumbnail" output="focused" thumbnailLabelFormat="%T" />
+  </windowSwitcher>
 </labwc_config>

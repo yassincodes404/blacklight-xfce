@@ -197,7 +197,7 @@ class ControlCenter(Gtk.Application):
         layout.connect('changed', choose_layout)
         card.pack_start(layout, False, False, 0)
         self.button(card, 'Apply appearance', self.apply_appearance)
-        self.button(card, 'Choose wallpaper', lambda: self.launch(['xfdesktop-settings']))
+        self.button(card, 'Choose wallpaper', lambda: self.launch([str(Path(__file__).resolve().parents[2] / 'bin/galinia-wallpapers')]))
 
     def apply_appearance(self):
         data = preferences.load()
