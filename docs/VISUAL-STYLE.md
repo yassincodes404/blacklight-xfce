@@ -48,3 +48,22 @@ native calendar rendering, a real fullscreen carousel rendering, shell hook and
 merge tests, blur smoothness/size checks, configuration validation and the full
 repository test suite. Actual X11-session presentation still needs a session
 check; these live visual checks used Wayland.
+
+The native-component follow-up fixes two systemic gaps: GTK dialogs use
+`dialog`/`messagedialog` CSS roots rather than `window`, and Wayland applications
+read the desktop/portal GTK theme rather than X11's XSettings channel. Theme
+refresh now synchronizes both preferences to the same alias. Native overrides
+are included in the reloaded theme and in the user-priority compatibility layer.
+That layer references named theme colours, so future palette changes do not
+leave newly started utilities stuck on literal compatibility colours.
+
+The actual XFCE logout dialog was opened, visually checked and cancelled. It
+uses a transparent outer surface and a rounded inner card, which avoids opaque
+black corner blocks on the Wayland layer surface. Native logout, restart,
+shutdown, sleep availability, offline-update handling and authorization checks
+are retained. The same component layer covers standard alerts, file choosers,
+menu rows, popovers, stack sidebars, frames and action areas. A regression test
+checks that the user layer wins over an application-level style reset, and
+another checks X11/Wayland theme preference synchronization. Older processes
+which cached previous literal user CSS may need reopening for those older
+compatibility rules to refresh; restarting the session manager is not required.

@@ -232,6 +232,8 @@ def build_custom_gtk3_css(pal: dict) -> str:
 @define-color theme_selected_bg_color {pal['bg_3']};
 @define-color theme_selected_fg_color {pal['accent_hex']};
 @define-color borders {pal['border_hex']};
+@define-color galinia_surface_alt {pal['bg_2']};
+@define-color galinia_muted {pal['sub_hex']};
 
 /* --- Global High-Visibility Text Cursor (Caret) & Selection --- */
 *,
@@ -535,7 +537,9 @@ statusbar {{
 }}
 
 /* Shared app controls; panel interaction styling is isolated above. */
-window:not(.xfce4-panel) button:not(.flat):not(.titlebutton) {{
+window:not(.xfce4-panel) button:not(.flat):not(.titlebutton),
+dialog button:not(.flat):not(.titlebutton),
+messagedialog button:not(.flat):not(.titlebutton) {{
     background-color: {pal['bg_2']};
     color: {pal['fg_hex']};
     border: 1px solid {pal['border_hex']};
@@ -544,23 +548,36 @@ window:not(.xfce4-panel) button:not(.flat):not(.titlebutton) {{
     box-shadow: none;
     background-image: none;
 }}
-window:not(.xfce4-panel) button:not(.flat):not(.titlebutton):hover {{
+window:not(.xfce4-panel) button:not(.flat):not(.titlebutton):hover,
+dialog button:not(.flat):not(.titlebutton):hover,
+messagedialog button:not(.flat):not(.titlebutton):hover {{
     background-color: {pal['bg_3']};
     border-color: alpha({pal['accent_hex']}, 0.45);
 }}
 window:not(.xfce4-panel) button:not(.flat):not(.titlebutton):active,
-window:not(.xfce4-panel) button:not(.flat):not(.titlebutton):checked {{
+dialog button:not(.flat):not(.titlebutton):active,
+messagedialog button:not(.flat):not(.titlebutton):active,
+window:not(.xfce4-panel) button:not(.flat):not(.titlebutton):checked,
+dialog button:not(.flat):not(.titlebutton):checked,
+messagedialog button:not(.flat):not(.titlebutton):checked {{
     background-color: {pal['bg_3']};
     border-color: {pal['accent_hex']};
     color: {pal['accent_hex']};
 }}
-window:not(.xfce4-panel) button.suggested-action:not(.flat) {{
+window:not(.xfce4-panel) button.suggested-action:not(.flat),
+dialog button.suggested-action:not(.flat),
+messagedialog button.suggested-action:not(.flat) {{
     background-color: {pal['accent_hex']};
     border-color: {pal['accent_hex']};
     color: {pal['bg_0']};
 }}
-window:not(.xfce4-panel) button.flat {{ background-color: transparent; border-color: transparent; }}
-window:not(.xfce4-panel) button:disabled {{ opacity: 0.65; }}
+window:not(.xfce4-panel) button.flat,
+dialog button.flat,
+messagedialog button.flat {{ background-color: transparent; border-color: transparent; }}
+window:not(.xfce4-panel) button:disabled,
+dialog button:disabled,
+messagedialog button:disabled {{ opacity: 0.65; }}
+
 
 /* Clean Modern Tabs (Notebooks) */
 notebook > header {{
@@ -869,11 +886,113 @@ menuitem:hover {{
 """
 
 
+
+GTK_COLOR_NAMES = {
+    'bg_0': '@theme_bg_color', 'bg_1': '@theme_base_color',
+    'bg_2': '@galinia_surface_alt', 'bg_3': '@theme_selected_bg_color',
+    'fg_hex': '@theme_fg_color', 'sub_hex': '@galinia_muted',
+    'border_hex': '@borders', 'accent_hex': '@theme_selected_fg_color',
+}
+
+
+def symbolic_gtk_colors(css, palette):
+    for key, name in GTK_COLOR_NAMES.items():
+        css = css.replace(palette[key], name)
+    return css
+
+
+def build_native_overrides(pal: dict):
+    # User-priority CSS is needed for utilities which install their own
+    # application-priority styling. Keep this layer limited to native surfaces.
+    pal = GTK_COLOR_NAMES
+    return f"""
+/* Galinia native dialog/component layer: one palette, above app theme resets. */
+dialog.background, messagedialog.background {{
+    background-image: none;
+    background-color: {pal['bg_0']};
+    color: {pal['fg_hex']};
+    border: 1px solid {pal['border_hex']};
+    border-radius: 16px;
+}}
+.dialog-vbox, .dialog-action-area,
+dialog > box, messagedialog > box,
+popover.background > box {{
+    background-image: none;
+    background-color: transparent;
+}}
+.dialog-action-area {{ padding: 10px 14px; }}
+.dialog-action-area button {{ border-radius: 10px; padding: 7px 16px; }}
+.xfsm-logout-dialog.keycap {{
+    background-image: none;
+    background-color: transparent;
+    color: {pal['fg_hex']};
+    border: none;
+    border-radius: 20px;
+    padding: 0;
+    box-shadow: none;
+    font-family: "Noto Sans", sans-serif;
+    font-size: 13px;
+}}
+.xfsm-logout-dialog.keycap > box {{
+    background-image: none;
+    background-color: {pal['bg_0']};
+    color: {pal['fg_hex']};
+    border: 1px solid {pal['border_hex']};
+    border-radius: 20px;
+    padding: 16px;
+}}
+.xfsm-logout-dialog .dialog-vbox,
+.xfsm-logout-dialog .dialog-action-area {{ background-color: transparent; }}
+.xfsm-logout-dialog .xfsm-logout-label {{ color: {pal['fg_hex']}; padding: 4px 0 12px; }}
+.xfsm-logout-dialog separator {{ background-color: {pal['border_hex']}; min-height: 1px; opacity: 0.45; }}
+.xfsm-logout-dialog.keycap .xfsm-logout-buttons button:not(.titlebutton) {{
+    background-image: none;
+    background-color: {pal['bg_1']};
+    color: {pal['fg_hex']};
+    border: 1px solid {pal['border_hex']};
+    border-radius: 14px;
+    padding: 12px 14px;
+    min-width: 84px;
+    min-height: 76px;
+    box-shadow: none;
+}}
+.xfsm-logout-dialog.keycap .xfsm-logout-buttons button:not(.titlebutton):hover {{
+    background-color: {pal['bg_2']};
+    border-color: {pal['accent_hex']};
+}}
+.xfsm-logout-dialog.keycap .xfsm-logout-buttons button:not(.titlebutton):focus {{
+    outline: 2px solid {pal['accent_hex']};
+    outline-offset: 2px;
+}}
+.xfsm-logout-dialog.keycap .xfsm-logout-buttons button:not(.titlebutton):disabled {{
+    background-color: {pal['bg_0']};
+    color: {pal['sub_hex']};
+    border-color: alpha({pal['border_hex']}, 0.5);
+    opacity: 0.45;
+}}
+.xfsm-logout-dialog .xfsm-logout-buttons image {{ -gtk-icon-transform: scale(0.82); }}
+.xfsm-logout-dialog .dialog-action-area button {{ background-image: none; background-color: {pal['bg_2']}; color: {pal['fg_hex']}; border: 1px solid {pal['border_hex']}; border-radius: 10px; padding: 7px 18px; }}
+/* Native settings and chooser containers must not restore light/square blocks. */
+filechooser, filechooser .view, .xfce4-settings-manager {{ background-color: {pal['bg_0']}; color: {pal['fg_hex']}; }}
+filechooser placessidebar, stacksidebar list {{ background-color: {pal['bg_1']}; color: {pal['fg_hex']}; }}
+stacksidebar row {{ border-radius: 8px; padding: 7px 10px; }}
+stacksidebar row:selected {{ background-color: {pal['bg_3']}; color: {pal['accent_hex']}; }}
+frame > border {{ border: 1px solid {pal['border_hex']}; border-radius: 10px; box-shadow: none; }}
+expander title {{ padding: 6px 8px; color: {pal['fg_hex']}; }}
+expander arrow {{ color: {pal['accent_hex']}; }}
+combobox button {{ border-radius: 9px; }}
+menu, .context-menu, popover.background {{ background-color: {pal['bg_1']}; color: {pal['fg_hex']}; border: 1px solid {pal['border_hex']}; border-radius: 12px; }}
+menuitem {{ border-radius: 7px; padding: 6px 10px; }}
+menuitem:hover {{ background-color: {pal['bg_3']}; color: {pal['accent_hex']}; }}
+tooltip.background {{ background-color: {pal['bg_1']}; color: {pal['fg_hex']}; border: 1px solid {pal['border_hex']}; border-radius: 9px; padding: 7px 10px; }}
+"""
+
+
 def patch_base_gtk_theme(pal: dict):
     # GTK's bundled base supplies scalable state glyphs and complete keyboard,
     # disabled, hover, focus and accessibility behavior. No bitmap theme assets.
     base = '@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");\n'
-    atomic_write(GTK3_THEME_DIR / "gtk.css", base + build_custom_gtk3_css(pal))
+    atomic_write(GTK3_THEME_DIR / "gtk.css", base + build_custom_gtk3_css(pal) + build_native_overrides(pal))
 
 
 def write_user_gtk_css(pal: dict):
@@ -937,7 +1056,7 @@ notebook > header > tabs > tab:checked {{
     box-shadow: inset 0 -2px {pal['accent_hex']};
 }}
 """
-    atomic_write(USER_GTK3_CSS, gtk3_compat)
+    atomic_write(USER_GTK3_CSS, symbolic_gtk_colors(gtk3_compat, pal) + build_native_overrides(pal))
 
     gtk4_css = f"""/* Galinia shared surface and control style (GTK 4.0) */
 @define-color theme_fg_color {pal['fg_hex']};
@@ -1203,7 +1322,12 @@ def update_xfwm4_theme(pal: dict):
     write_btn("hide", "m11 16.5h8v1.5h-8z")
 
 
-def reload_live_desktop():
+def reload_live_desktop(native_settings=None):
+    # Wayland GTK reads desktop/portal settings, not X11's XSettings channel.
+    if native_settings is None:
+        source = Gio.SettingsSchemaSource.get_default()
+        schema = source.lookup('org.gnome.desktop.interface', True) if source else None
+        native_settings = Gio.Settings.new_full(schema, None, None) if schema else None
     # Identical aliases trigger reload without transient font/geometry changes.
     for channel, prop, base in [
         ("xsettings", "/Net/ThemeName", "Galinia"),
@@ -1212,11 +1336,16 @@ def reload_live_desktop():
         current = subprocess.check_output(
             ["xfconf-query", "-c", channel, "-p", prop], text=True, timeout=5
         ).strip()
+        if channel == 'xsettings' and native_settings is not None:
+            current = native_settings.get_string('gtk-theme')
         alias = base + "-Live"
         target = base if current == alias else alias
         subprocess.run(["xfconf-query", "-c", channel, "-p", prop, "-s", target],
                        check=True, timeout=5)
-
+        if channel == 'xsettings' and native_settings is not None:
+            if not native_settings.set_string('gtk-theme', target):
+                raise RuntimeError('Native Wayland theme preference could not be updated.')
+            Gio.Settings.sync()
 
     # Notifyd caches its theme provider; changing the generated file alone does
     # not refresh it. Only toggle our aliases, preserving user-selected themes.
