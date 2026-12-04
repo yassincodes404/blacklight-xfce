@@ -12,6 +12,8 @@ gi.require_version('Gtk','3.0');gi.require_version('Gdk','3.0')
 gi.require_version('GdkPixbuf','2.0');gi.require_version('Xfconf','0')
 from gi.repository import Gtk,Gdk,GdkPixbuf,GLib,Xfconf
 from desktop_layer import anchor_overlay
+from appearance import blurred_backdrop
+from PIL import Image
 from wallpapers import catalogue,Selection,themed_collection,wallpaper_title
 
 HOME=Path.home();SHARED=HOME/'.config/blacklight-rice/wallpaper'
@@ -114,9 +116,12 @@ class Carousel(Gtk.Application):
     def load_background(self,path):
         self.background_generation+=1;generation=self.background_generation
         def load():
-            # A static low-resolution resample gives soft focus without live blur.
-            small=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path),72,40,False)
-            return small.scale_simple(self.screen_width,self.screen_height,GdkPixbuf.InterpType.BILINEAR)
+            width=min(960,self.screen_width)
+            height=max(1,round(width*self.screen_height/self.screen_width))
+            pixbuf=gallery.Gallery.thumbnail(path,width,height)
+            source=Image.frombytes('RGB',(pixbuf.get_width(),pixbuf.get_height()),pixbuf.get_pixels(),'raw','RGB',pixbuf.get_rowstride(),1)
+            blurred=blurred_backdrop(source,(self.screen_width,self.screen_height))
+            return GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(blurred.tobytes()),GdkPixbuf.Colorspace.RGB,False,8,self.screen_width,self.screen_height,self.screen_width*3)
         future=self.pool.submit(load);self.track(future)
         def ready(future):
             try:pixbuf=future.result()

@@ -146,12 +146,27 @@ def merged_xsession(existing, incoming):
     return existing.rstrip() + ('\n\n' if existing.strip() else '') + block + '\n'
 
 
+
+def merged_bashrc(existing, incoming):
+    start, end = '# BEGIN GALINIA PROMPT', '# END GALINIA PROMPT'
+    block = start + '\n' + incoming.rstrip() + '\n' + end
+    if existing.count(start) != existing.count(end) or existing.count(start) > 1:
+        raise ValueError('Malformed Galinia prompt block; review .bashrc manually.')
+    if start in existing:
+        before, remainder = existing.split(start, 1)
+        _, after = remainder.split(end, 1)
+        return before + block + after
+    return existing.rstrip() + ('\n\n' if existing.strip() else '') + block + '\n'
+
+
 def prepare_stage(stage, home):
-    for rel, merge in [('.config/mimeapps.list', merged_mime), ('.xsessionrc', merged_xsession)]:
+    for rel, merge in [('.config/mimeapps.list', merged_mime), ('.xsessionrc', merged_xsession), ('.bashrc', merged_bashrc)]:
         dest = checked_path(home, rel)
         if dest.is_symlink():
             raise ValueError('Refusing to merge a symlink: ' + str(dest))
         incoming = stage / rel
+        if not incoming.exists():
+            continue
         incoming.write_text(merge(dest.read_text() if dest.exists() else '', incoming.read_text()))
 
 

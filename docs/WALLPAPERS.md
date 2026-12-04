@@ -13,9 +13,9 @@ the row adapts to fewer cards. Browse all opens the complete searchable gallery
 without grouping; the gallery is also available with galinia-wallpapers --gallery.
 
 The overlay uses GTK layer shell on Wayland with keyboard focus and no exclusive
-work-area reservation; X11 uses a temporary fullscreen window. The backdrop is
-a one-time low-resolution resample, not a live compositor blur or screenshot of
-other windows. Rounded card masks are generated only when loading cards.
+work-area reservation; X11 uses a temporary fullscreen window. The backdrop uses a real Gaussian blur computed on a bounded half-HD image,
+then smoothly scaled to the output. It is calculated only when the wallpaper
+changes, not continuously, and does not capture other windows. Rounded card masks are generated only when loading cards.
 Completed image futures are released and old queued card work is cancelled.
 No gallery or carousel service remains after closing.
 

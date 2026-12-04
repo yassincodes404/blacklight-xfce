@@ -169,15 +169,15 @@ def extract_palette_from_wallpaper(img_path: Path) -> dict:
     # Keep surfaces ultra-clean deep obsidian (#0a0a0d -> #101015 -> #18181f) with at most 5% hue whisper
     # so window frames and internal windows NEVER look muddy brown/yellow and always match the #000000 terminal!
     surf_s = 0.06 if has_color else 0.05
-    bg_0 = hls_to_rgb255(dom_hue, 0.042, surf_s)  # ~#0a0a0c
-    bg_1 = hls_to_rgb255(dom_hue, 0.068, surf_s)  # ~#111113
-    bg_2 = hls_to_rgb255(dom_hue, 0.102, surf_s)  # ~#19191c
-    bg_3 = hls_to_rgb255(dom_hue, 0.148, surf_s * 1.2)  # ~#242429
-    border = hls_to_rgb255(dom_hue, 0.175, surf_s * 1.1)  # ~#2b2b31 (clean subtle dark graphite border)
+    bg_0 = hls_to_rgb255(dom_hue, 0.060, surf_s)  # ~#0a0a0c
+    bg_1 = hls_to_rgb255(dom_hue, 0.088, surf_s)  # ~#111113
+    bg_2 = hls_to_rgb255(dom_hue, 0.122, surf_s)  # ~#19191c
+    bg_3 = hls_to_rgb255(dom_hue, 0.175, surf_s * 1.2)  # ~#242429
+    border = hls_to_rgb255(dom_hue, 0.225, surf_s * 1.1)  # ~#2b2b31 (clean subtle dark graphite border)
 
     if is_mono:
-        accent = [242, 242, 248]       # #f2f2f8 crisp ice white
-        accent_soft = [180, 180, 194]  # #b4b4c2 clean silver
+        accent = [205, 198, 242]       # #f2f2f8 crisp ice white
+        accent_soft = [167, 161, 202]  # #b4b4c2 clean silver
         fg_0 = [240, 240, 246]         # #f0f0f6
         fg_1 = [166, 166, 180]         # #a6a6b4
     else:
@@ -260,7 +260,7 @@ selection,
     border-radius: 0;
     box-shadow: none;
     color: {pal['fg_hex']};
-    font-family: "JetBrains Mono", monospace;
+    font-family: "Noto Sans", sans-serif;
     font-size: 11px;
     font-weight: 500;
 }}
@@ -270,10 +270,10 @@ selection,
     min-height: 0;
     min-width: 0;
     background-image: none;
-    background-color: transparent;
-    border: none;
+    background-color: rgba(16, 16, 25, 0.88);
+    border: 1px solid alpha({pal['accent_hex']}, 0.18);
     border-image: none;
-    border-radius: 6px;
+    border-radius: 14px;
     box-shadow: none;
     color: {pal['accent_hex']};
     margin: 3px 2px;
@@ -296,8 +296,8 @@ selection,
 .xfce4-panel.background button:checked,
 .xfce4-panel.background button:focus {{
     background-image: none;
-    background-color: transparent;
-    border: none;
+    background-color: rgba(16, 16, 25, 0.88);
+    border: 1px solid alpha({pal['accent_hex']}, 0.18);
     outline-style: none;
     box-shadow: none;
 }}
@@ -308,6 +308,8 @@ selection,
 
 /* Consistent task-button hit areas around 16px icons. */
 .xfce4-panel.background .tasklist button {{
+    background-color: transparent;
+    border-color: transparent;
     min-width: 28px;
     min-height: 0;
     margin: 3px 2px;
@@ -332,6 +334,62 @@ selection,
     border-radius: 0;
     box-shadow: none;
 }}
+
+/* Stable pill surfaces belong to plugin groups, never hover rectangles. */
+.xfce4-panel #tasklist-3,
+.xfce4-panel #clock-9,
+.xfce4-panel #systray-5,
+.xfce4-panel #notification-plugin-6,
+.xfce4-panel #power-manager-plugin-7,
+.xfce4-panel #pulseaudio-8 {{
+    background-image: none;
+    background-color: rgba(16, 16, 25, 0.88);
+    color: {pal['fg_hex']};
+    border: 1px solid alpha({pal['accent_hex']}, 0.18);
+    border-radius: 15px;
+    margin: 4px 3px;
+    padding: 0 6px;
+}}
+.xfce4-panel #systray-5 {{ border-radius: 15px 0 0 15px; margin-right: 0; border-right: none; }}
+.xfce4-panel #notification-plugin-6,
+.xfce4-panel #power-manager-plugin-7 {{ border-radius: 0; margin-left: 0; margin-right: 0; border-left: none; border-right: none; }}
+.xfce4-panel #pulseaudio-8 {{ border-radius: 0 15px 15px 0; margin-left: 0; border-left: none; }}
+.xfce4-panel #clock-9 {{ padding: 0 10px; }}
+
+/* Quiet, rounded scrollbars shared across native apps. */
+scrollbar {{ background-color: transparent; }}
+scrollbar slider {{ background-color: {pal['border_hex']}; border-radius: 8px; min-width: 6px; min-height: 6px; }}
+scrollbar slider:hover {{ background-color: {pal['sub_hex']}; }}
+
+/* Native XFCE clock calendar: GTK3 draws days through calendar states. */
+calendar, calendar.view {{
+    background-image: none;
+    background-color: {pal['bg_1']};
+    color: {pal['fg_hex']};
+    border: 1px solid {pal['border_hex']};
+    border-radius: 14px;
+    padding: 16px;
+    min-width: 280px;
+    min-height: 230px;
+    font-family: "Noto Sans", sans-serif;
+    font-size: 13px;
+    -GtkCalendar-horizontal-separation: 10;
+    -GtkCalendar-vertical-separation: 8;
+}}
+calendar.header {{
+    background-color: {pal['bg_2']};
+    color: {pal['fg_hex']};
+    border: none;
+    border-bottom: 1px solid {pal['border_hex']};
+    border-radius: 10px;
+    font-weight: bold;
+}}
+calendar.button {{ background-image: none; background-color: transparent; color: {pal['accent_hex']}; border: none; box-shadow: none; }}
+calendar.button:hover {{ background-color: {pal['bg_3']}; color: {pal['fg_hex']}; border-radius: 8px; }}
+calendar.highlight {{ color: {pal['sub_hex']}; font-weight: bold; }}
+calendar:selected {{ background-color: {pal['accent_hex']}; color: {pal['bg_0']}; border-radius: 7px; }}
+calendar:indeterminate {{ color: alpha({pal['fg_hex']}, 0.35); }}
+calendar:backdrop {{ color: {pal['fg_hex']}; border-color: {pal['border_hex']}; }}
 
 /* Shared window surfaces, including legacy Xfce notebook pages and dialogs. */
 window.background, dialog.background, messagedialog.background,
@@ -476,30 +534,33 @@ statusbar {{
     border-top: 1px solid {pal['border_hex']};
 }}
 
-/* Clean Modern Pill Buttons across Settings, Dialogs & Toolbars */
-button:not(.flat):not(.titlebutton) {{
+/* Shared app controls; panel interaction styling is isolated above. */
+window:not(.xfce4-panel) button:not(.flat):not(.titlebutton) {{
     background-color: {pal['bg_2']};
     color: {pal['fg_hex']};
     border: 1px solid {pal['border_hex']};
-    border-radius: 8px;
-    padding: 4px 12px;
+    border-radius: 10px;
+    padding: 5px 12px;
     box-shadow: none;
     background-image: none;
 }}
-
-button:not(.flat):not(.titlebutton):hover {{
+window:not(.xfce4-panel) button:not(.flat):not(.titlebutton):hover {{
     background-color: {pal['bg_3']};
-    border-color: {pal['sub_hex']};
-    color: #ffffff;
+    border-color: alpha({pal['accent_hex']}, 0.45);
 }}
-
-button:not(.flat):not(.titlebutton):active,
-button:not(.flat):not(.titlebutton):checked,
-button.suggested-action {{
+window:not(.xfce4-panel) button:not(.flat):not(.titlebutton):active,
+window:not(.xfce4-panel) button:not(.flat):not(.titlebutton):checked {{
     background-color: {pal['bg_3']};
     border-color: {pal['accent_hex']};
     color: {pal['accent_hex']};
 }}
+window:not(.xfce4-panel) button.suggested-action:not(.flat) {{
+    background-color: {pal['accent_hex']};
+    border-color: {pal['accent_hex']};
+    color: {pal['bg_0']};
+}}
+window:not(.xfce4-panel) button.flat {{ background-color: transparent; border-color: transparent; }}
+window:not(.xfce4-panel) button:disabled {{ opacity: 0.65; }}
 
 /* Clean Modern Tabs (Notebooks) */
 notebook > header {{
@@ -515,7 +576,7 @@ notebook > header > tabs > tab {{
     padding: 3px 11px;
     min-height: 23px;
     margin: 0 2px;
-    border-radius: 5px 5px 0 0;
+    border-radius: 8px;
     border: none;
     box-shadow: none;
 }}
@@ -770,7 +831,7 @@ vte-terminal {{
 /* --- 6. Client-Side Decorated (CSD) Windows, Menus & Tooltips --- */
 window.csd:not(.maximized):not(.fullscreen):not(.tiled),
 window.csd:not(.maximized):not(.fullscreen):not(.tiled) decoration {{
-    border-radius: 10px;
+    border-radius: 12px;
     border: 1px solid {pal['border_hex']};
 }}
 
@@ -790,7 +851,7 @@ popover.background,
 tooltip.background {{
     background-color: {pal['bg_1']};
     border: 1px solid {pal['border_hex']};
-    border-radius: 9px;
+    border-radius: 12px;
     color: {pal['fg_hex']};
     padding: 4px;
 }}
@@ -871,14 +932,14 @@ notebook > header > tabs > tab {{
     color: {pal['sub_hex']};
 }}
 notebook > header > tabs > tab:checked {{
-    background: transparent;
+    background: {pal['bg_2']};
     color: {pal['accent_hex']};
     box-shadow: inset 0 -2px {pal['accent_hex']};
 }}
 """
     atomic_write(USER_GTK3_CSS, gtk3_compat)
 
-    gtk4_css = f"""/* Blacklight Wallpaper-Adaptive System Rice (GTK 4.0) */
+    gtk4_css = f"""/* Galinia shared surface and control style (GTK 4.0) */
 @define-color theme_fg_color {pal['fg_hex']};
 @define-color theme_text_color {pal['fg_hex']};
 @define-color theme_bg_color {pal['bg_0']};
@@ -900,7 +961,7 @@ dialog.background {{
 }}
 
 window.csd:not(.maximized):not(.fullscreen):not(.tiled) {{
-    border-radius: 10px;
+    border-radius: 12px;
     border: 1px solid {pal['border_hex']};
 }}
 
@@ -949,10 +1010,16 @@ rubberband {{
     transition: none;
 }}
 
+button {{ background-image: none; background-color: {pal['bg_2']}; color: {pal['fg_hex']}; border: 1px solid {pal['border_hex']}; border-radius: 9px; box-shadow: none; }}
+button:hover {{ background-color: {pal['bg_3']}; }}
+button.flat {{ background-color: transparent; border-color: transparent; }}
+button.suggested-action {{ background-color: {pal['accent_hex']}; color: {pal['bg_0']}; }}
+entry {{ background-color: {pal['bg_1']}; color: {pal['fg_hex']}; border: 1px solid {pal['border_hex']}; border-radius: 9px; padding: 5px 10px; }}
+
 popover.background > contents {{
     background-color: {pal['bg_1']};
     border: 1px solid {pal['border_hex']};
-    border-radius: 9px;
+    border-radius: 12px;
     color: {pal['fg_hex']};
 }}
 """
@@ -1139,8 +1206,8 @@ def update_xfwm4_theme(pal: dict):
 def reload_live_desktop():
     # Identical aliases trigger reload without transient font/geometry changes.
     for channel, prop, base in [
-        ("xsettings", "/Net/ThemeName", "Blacklight-Ultra"),
-        ("xfwm4", "/general/theme", "Blacklight-Ultra-Rounded"),
+        ("xsettings", "/Net/ThemeName", "Galinia"),
+        ("xfwm4", "/general/theme", "Galinia"),
     ]:
         current = subprocess.check_output(
             ["xfconf-query", "-c", channel, "-p", prop], text=True, timeout=5

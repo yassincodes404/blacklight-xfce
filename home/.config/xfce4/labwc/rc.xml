@@ -5,7 +5,7 @@
   </placement>
   <theme>
     <name>Galinia</name>
-    <cornerRadius>8</cornerRadius>
+    <cornerRadius>12</cornerRadius>
     <font name="Noto Sans" size="10" weight="semibold" />
     <titlebar>
       <layout>:iconify,max,close</layout>

@@ -34,10 +34,11 @@ refresh notifyd's cached provider after palette changes, without taking over a
 custom notification theme selected in XFCE settings. The native provider is
 attached to Galinia's graphical session target and still starts on demand.
 
-The main panel's hover, pressed, toggled and keyboard-focus button backgrounds
-are transparent for both task icons and right-side controls. A thin accent line
-indicates checked or focused controls; popup menus retain their normal readable
-surface.
+The main bar and task-button backgrounds remain transparent. Clock and status
+controls now use permanent rounded capsules, with the same surface across
+interaction states; focus does not introduce an extra black rectangle. A thin
+accent line marks checked controls. Popup menus retain readable dark surfaces.
+See VISUAL-STYLE.md for the current shared style.
 
 Verification: six typed-backend tests, the full repository suite, isolated GTK
 page rendering, native DND-to-UI synchronization, no preference writes on page

@@ -31,25 +31,25 @@ class ControlCenter(Gtk.Application):
         self.window.connect('destroy', lambda *_: setattr(self, 'window', None))
         css = Gtk.CssProvider()
         css.load_from_data(b'''
-        #galinia-control-center { background: #141821; color: #f4eee7; }
-        #galinia-control-center .sidebar { background: #191f2b; padding: 24px 14px; }
-        #galinia-control-center .brand { color: #efb579; font-size: 22px; font-weight: bold; }
+        #galinia-control-center { background: #14141e; color: #f4eee7; }
+        #galinia-control-center .sidebar { background: #191924; padding: 24px 14px; }
+        #galinia-control-center .brand { color: #cfc5f1; font-size: 22px; font-weight: bold; }
         #galinia-control-center .hero { font-size: 27px; font-weight: bold; }
         #galinia-control-center .muted { color: #c2c8d2; }
-        #galinia-control-center .card { background: #202735; border: 1px solid #3d4757; border-radius: 14px; padding: 18px; }
+        #galinia-control-center .card { background: #20202d; border: 1px solid #3d4757; border-radius: 14px; padding: 18px; }
         #galinia-control-center button { border-radius: 8px; padding: 8px 12px; }
-        #galinia-control-center .settings-tile { min-height: 48px; background: #252d3b; }
-        #galinia-control-center button { background: #283246; color: #f4eee7; border: 1px solid #42506d; }
-        #galinia-control-center button:hover { background: #34425a; }
+        #galinia-control-center .settings-tile { min-height: 48px; background: #252535; }
+        #galinia-control-center button { background: #2b2b3e; color: #f4eee7; border: 1px solid #49485f; }
+        #galinia-control-center button:hover { background: #38384e; }
         #galinia-control-center .sidebar list, #galinia-control-center .sidebar row { background: transparent; color: #d9dfe8; }
-        #galinia-control-center .sidebar row:selected { background: #2b3444; color: #efb579; border-radius: 8px; }
+        #galinia-control-center .sidebar row:selected { background: #2e2e41; color: #cfc5f1; border-radius: 8px; }
         #galinia-control-center .sidebar row label { color: inherit; }
-        #galinia-control-center spinbutton, #galinia-control-center spinbutton entry { background: #18202d; color: #f4eee7; }
-        #galinia-control-center switch { background: #465165; }
-        #galinia-control-center switch:checked { background: #c4915f; }
+        #galinia-control-center spinbutton, #galinia-control-center spinbutton entry { background: #1b1b29; color: #f4eee7; }
+        #galinia-control-center switch { background: #49485e; }
+        #galinia-control-center switch:checked { background: #9990bc; }
         #galinia-control-center scrollbar trough { background: transparent; }
-        #galinia-control-center scrollbar slider { background: #647184; border-radius: 6px; }
-        #galinia-control-center button:focus { outline: 2px solid #ffc17d; outline-offset: 2px; }
+        #galinia-control-center scrollbar slider { background: #72708c; border-radius: 6px; }
+        #galinia-control-center button:focus { outline: 2px solid #d9ccff; outline-offset: 2px; }
         ''')
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         root = Gtk.Box()

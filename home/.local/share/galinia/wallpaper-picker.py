@@ -46,17 +46,17 @@ class Gallery(Gtk.Application):
         self.window.connect('destroy', self.close)
         css = Gtk.CssProvider()
         css.load_from_data(b'''
-        #galinia-wallpapers { background: #141821; color: #f2f4f8; }
+        #galinia-wallpapers { background: #14141e; color: #f2f4f8; }
         #galinia-wallpapers label { color: #e0e5ed; }
-        #galinia-wallpapers .heading { font-size: 26px; font-weight: bold; color: #efb579; }
+        #galinia-wallpapers .heading { font-size: 26px; font-weight: bold; color: #cfc5f1; }
         #galinia-wallpapers .muted { color: #b7c0ce; }
-        #galinia-wallpapers button { background: #232c3b; color: #edf1f7; border: 1px solid #3b4a61; border-radius: 9px; padding: 7px 12px; }
+        #galinia-wallpapers button { background: #262635; color: #edf1f7; border: 1px solid #444358; border-radius: 9px; padding: 7px 12px; }
         #galinia-wallpapers button:hover { background: #324158; }
-        #galinia-wallpapers button.suggested-action { background: #efb579; color: #141821; border-color: #efb579; }
-        #galinia-wallpapers button:focus { outline: 2px solid #efb579; outline-offset: 1px; }
-        #galinia-wallpapers .wallpaper { background: #1d2532; padding: 6px; }
-        #galinia-wallpapers .wallpaper.current { border: 2px solid #efb579; padding: 5px; }
-        #galinia-wallpapers entry { background: #1b2433; color: #edf1f7; border-radius: 8px; }
+        #galinia-wallpapers button.suggested-action { background: #cfc5f1; color: #14141e; border-color: #cfc5f1; }
+        #galinia-wallpapers button:focus { outline: 2px solid #cfc5f1; outline-offset: 1px; }
+        #galinia-wallpapers .wallpaper { background: #20202d; padding: 6px; }
+        #galinia-wallpapers .wallpaper.current { border: 2px solid #cfc5f1; padding: 5px; }
+        #galinia-wallpapers entry { background: #1d1d2c; color: #edf1f7; border-radius: 8px; }
         #galinia-wallpapers flowboxchild { padding: 4px; }
         #galinia-wallpapers scrolledwindow { border: none; }
         ''')

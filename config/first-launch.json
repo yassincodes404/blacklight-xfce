@@ -48,7 +48,8 @@
       "libglib2.0-bin",
       "procps",
       "x11-utils",
-      "pulseaudio-utils"
+      "pulseaudio-utils",
+      "python3-pil"
     ],
     "everyday": [
       "firefox",
