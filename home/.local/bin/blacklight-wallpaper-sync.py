@@ -7,6 +7,7 @@ desktop widget to the active wallpaper.
 """
 
 import colorsys
+import tempfile
 import json
 import os
 import subprocess
@@ -16,7 +17,11 @@ from pathlib import Path
 import gi
 gi.require_version("GdkPixbuf", "2.0")
 gi.require_version("Xfconf", "0")
-from gi.repository import GdkPixbuf, GLib, Xfconf
+from gi.repository import GdkPixbuf, Gio, GLib, Xfconf
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'share/galinia'))
+import preferences
+from notifications import theme_css
 
 HOME = Path.home()
 PALETTE_DIR = HOME / ".config/blacklight-rice"
@@ -28,9 +33,15 @@ USER_GTK3_CSS = HOME / ".config/gtk-3.0/gtk.css"
 USER_GTK4_CSS = HOME / ".config/gtk-4.0/gtk.css"
 
 def atomic_write(path, text):
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(text, encoding="utf-8")
-    temporary.replace(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix="." + path.name + ".", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.replace(name, path)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
 
 
 def clamp(v, lo=0, hi=255):
@@ -61,6 +72,20 @@ def get_active_wallpaper() -> Path:
 def share_wallpaper(channel, wallpaper, mirrored):
     properties = channel.get_properties("/backdrop")
     targets = {prop for prop in properties if prop.endswith("/last-image")}
+
+    if os.environ.get("XDG_SESSION_TYPE") != "wayland":
+        gi.require_version("Gdk", "3.0")
+        from gi.repository import Gdk
+        if Gdk.init_check([])[0]:
+            screen = Gdk.Screen.get_default()
+            workspace = channel.get_int("/backdrop/single-workspace-number", 0)
+            for index in range(screen.get_n_monitors()):
+                connector = screen.get_monitor_plug_name(index)
+                if connector:
+                    prefix = f"/backdrop/screen0/monitor{connector}/workspace{workspace}"
+                    if not channel.has_property(f"{prefix}/image-style"):
+                        channel.set_int(f"{prefix}/image-style", 5)
+                    targets.add(f"{prefix}/last-image")
 
     if os.environ.get("XDG_SESSION_TYPE") == "wayland":
         # XFCE 4.20 settings can write the display model while the desktop
@@ -144,15 +169,15 @@ def extract_palette_from_wallpaper(img_path: Path) -> dict:
     # Keep surfaces ultra-clean deep obsidian (#0a0a0d -> #101015 -> #18181f) with at most 5% hue whisper
     # so window frames and internal windows NEVER look muddy brown/yellow and always match the #000000 terminal!
     surf_s = 0.06 if has_color else 0.05
-    bg_0 = hls_to_rgb255(dom_hue, 0.042, surf_s)  # ~#0a0a0c
-    bg_1 = hls_to_rgb255(dom_hue, 0.068, surf_s)  # ~#111113
-    bg_2 = hls_to_rgb255(dom_hue, 0.102, surf_s)  # ~#19191c
-    bg_3 = hls_to_rgb255(dom_hue, 0.148, surf_s * 1.2)  # ~#242429
-    border = hls_to_rgb255(dom_hue, 0.175, surf_s * 1.1)  # ~#2b2b31 (clean subtle dark graphite border)
+    bg_0 = hls_to_rgb255(dom_hue, 0.060, surf_s)  # ~#0a0a0c
+    bg_1 = hls_to_rgb255(dom_hue, 0.088, surf_s)  # ~#111113
+    bg_2 = hls_to_rgb255(dom_hue, 0.122, surf_s)  # ~#19191c
+    bg_3 = hls_to_rgb255(dom_hue, 0.175, surf_s * 1.2)  # ~#242429
+    border = hls_to_rgb255(dom_hue, 0.225, surf_s * 1.1)  # ~#2b2b31 (clean subtle dark graphite border)
 
     if is_mono:
-        accent = [242, 242, 248]       # #f2f2f8 crisp ice white
-        accent_soft = [180, 180, 194]  # #b4b4c2 clean silver
+        accent = [205, 198, 242]       # #f2f2f8 crisp ice white
+        accent_soft = [167, 161, 202]  # #b4b4c2 clean silver
         fg_0 = [240, 240, 246]         # #f0f0f6
         fg_1 = [166, 166, 180]         # #a6a6b4
     else:
@@ -207,6 +232,8 @@ def build_custom_gtk3_css(pal: dict) -> str:
 @define-color theme_selected_bg_color {pal['bg_3']};
 @define-color theme_selected_fg_color {pal['accent_hex']};
 @define-color borders {pal['border_hex']};
+@define-color galinia_surface_alt {pal['bg_2']};
+@define-color galinia_muted {pal['sub_hex']};
 
 /* --- Global High-Visibility Text Cursor (Caret) & Selection --- */
 *,
@@ -225,16 +252,17 @@ selection,
     color: {pal['accent_hex']};
 }}
 
-/* --- One full-width wallpaper-adaptive main bar --- */
+/* --- Transparent main bar; keep foreground widgets fully opaque --- */
 .xfce4-panel.background {{
     padding: 0 6px;
-    background-color: {pal['bg_1']};
+    background-image: none;
+    background-color: transparent;
     border: none;
-    border-bottom: 1px solid {pal['border_hex']};
+    border-bottom: none;
     border-radius: 0;
     box-shadow: none;
     color: {pal['fg_hex']};
-    font-family: "JetBrains Mono", monospace;
+    font-family: "Noto Sans", sans-serif;
     font-size: 11px;
     font-weight: 500;
 }}
@@ -244,10 +272,10 @@ selection,
     min-height: 0;
     min-width: 0;
     background-image: none;
-    background-color: transparent;
-    border: none;
+    background-color: rgba(16, 16, 25, 0.88);
+    border: 1px solid alpha({pal['accent_hex']}, 0.18);
     border-image: none;
-    border-radius: 6px;
+    border-radius: 14px;
     box-shadow: none;
     color: {pal['accent_hex']};
     margin: 3px 2px;
@@ -264,25 +292,31 @@ selection,
     -gtk-icon-shadow: none;
 }}
 
-.xfce4-panel.background button:hover {{
-    background-color: {pal['bg_2']};
-}}
+/* Keep every panel control clear when hovered, pressed or toggled. */
+.xfce4-panel.background button:hover,
 .xfce4-panel.background button:active,
-.xfce4-panel.background button:checked {{
-    background-color: {pal['bg_3']};
+.xfce4-panel.background button:checked,
+.xfce4-panel.background button:focus {{
+    background-image: none;
+    background-color: rgba(16, 16, 25, 0.88);
+    border: 1px solid alpha({pal['accent_hex']}, 0.18);
+    outline-style: none;
+    box-shadow: none;
+}}
+.xfce4-panel.background button:checked,
+.xfce4-panel.background button:focus {{
+    box-shadow: inset 0 -2px 0 {pal['accent_hex']};
 }}
 
 /* Consistent task-button hit areas around 16px icons. */
 .xfce4-panel.background .tasklist button {{
+    background-color: transparent;
+    border-color: transparent;
     min-width: 28px;
     min-height: 0;
     margin: 3px 2px;
     padding: 0;
 }}
-.xfce4-panel.background .tasklist button:checked {{
-    box-shadow: inset 0 -2px 0 {pal['accent_hex']};
-}}
-
 #clock-button {{
     padding: 0 9px;
     margin: 3px 2px;
@@ -290,17 +324,74 @@ selection,
     color: {pal['fg_hex']};
 }}
 
-/* External plugin windows need the same opaque surface as the full bar. */
+/* Plugin containers must not paint opaque rectangles over the transparent bar. */
 #XfcePanelWindowWrapper,
 #XfcePanelWindowWrapper.xfce4-panel,
 .xfce4-panel .systray,
 .xfce4-panel > box {{
-    background-color: {pal['bg_1']};
+    background-image: none;
+    background-color: transparent;
     color: {pal['accent_hex']};
     border: none;
     border-radius: 0;
     box-shadow: none;
 }}
+
+/* Stable pill surfaces belong to plugin groups, never hover rectangles. */
+.xfce4-panel #tasklist-3,
+.xfce4-panel #clock-9,
+.xfce4-panel #systray-5,
+.xfce4-panel #notification-plugin-6,
+.xfce4-panel #power-manager-plugin-7,
+.xfce4-panel #pulseaudio-8 {{
+    background-image: none;
+    background-color: rgba(16, 16, 25, 0.88);
+    color: {pal['fg_hex']};
+    border: 1px solid alpha({pal['accent_hex']}, 0.18);
+    border-radius: 15px;
+    margin: 4px 3px;
+    padding: 0 6px;
+}}
+.xfce4-panel #systray-5 {{ border-radius: 15px 0 0 15px; margin-right: 0; border-right: none; }}
+.xfce4-panel #notification-plugin-6,
+.xfce4-panel #power-manager-plugin-7 {{ border-radius: 0; margin-left: 0; margin-right: 0; border-left: none; border-right: none; }}
+.xfce4-panel #pulseaudio-8 {{ border-radius: 0 15px 15px 0; margin-left: 0; border-left: none; }}
+.xfce4-panel #clock-9 {{ padding: 0 10px; }}
+
+/* Quiet, rounded scrollbars shared across native apps. */
+scrollbar {{ background-color: transparent; }}
+scrollbar slider {{ background-color: {pal['border_hex']}; border-radius: 8px; min-width: 6px; min-height: 6px; }}
+scrollbar slider:hover {{ background-color: {pal['sub_hex']}; }}
+
+/* Native XFCE clock calendar: GTK3 draws days through calendar states. */
+calendar, calendar.view {{
+    background-image: none;
+    background-color: {pal['bg_1']};
+    color: {pal['fg_hex']};
+    border: 1px solid {pal['border_hex']};
+    border-radius: 14px;
+    padding: 16px;
+    min-width: 280px;
+    min-height: 230px;
+    font-family: "Noto Sans", sans-serif;
+    font-size: 13px;
+    -GtkCalendar-horizontal-separation: 10;
+    -GtkCalendar-vertical-separation: 8;
+}}
+calendar.header {{
+    background-color: {pal['bg_2']};
+    color: {pal['fg_hex']};
+    border: none;
+    border-bottom: 1px solid {pal['border_hex']};
+    border-radius: 10px;
+    font-weight: bold;
+}}
+calendar.button {{ background-image: none; background-color: transparent; color: {pal['accent_hex']}; border: none; box-shadow: none; }}
+calendar.button:hover {{ background-color: {pal['bg_3']}; color: {pal['fg_hex']}; border-radius: 8px; }}
+calendar.highlight {{ color: {pal['sub_hex']}; font-weight: bold; }}
+calendar:selected {{ background-color: {pal['accent_hex']}; color: {pal['bg_0']}; border-radius: 7px; }}
+calendar:indeterminate {{ color: alpha({pal['fg_hex']}, 0.35); }}
+calendar:backdrop {{ color: {pal['fg_hex']}; border-color: {pal['border_hex']}; }}
 
 /* Shared window surfaces, including legacy Xfce notebook pages and dialogs. */
 window.background, dialog.background, messagedialog.background,
@@ -445,30 +536,48 @@ statusbar {{
     border-top: 1px solid {pal['border_hex']};
 }}
 
-/* Clean Modern Pill Buttons across Settings, Dialogs & Toolbars */
-button:not(.flat):not(.titlebutton) {{
+/* Shared app controls; panel interaction styling is isolated above. */
+window:not(.xfce4-panel) button:not(.flat):not(.titlebutton),
+dialog button:not(.flat):not(.titlebutton),
+messagedialog button:not(.flat):not(.titlebutton) {{
     background-color: {pal['bg_2']};
     color: {pal['fg_hex']};
     border: 1px solid {pal['border_hex']};
-    border-radius: 8px;
-    padding: 4px 12px;
+    border-radius: 10px;
+    padding: 5px 12px;
     box-shadow: none;
     background-image: none;
 }}
-
-button:not(.flat):not(.titlebutton):hover {{
+window:not(.xfce4-panel) button:not(.flat):not(.titlebutton):hover,
+dialog button:not(.flat):not(.titlebutton):hover,
+messagedialog button:not(.flat):not(.titlebutton):hover {{
     background-color: {pal['bg_3']};
-    border-color: {pal['sub_hex']};
-    color: #ffffff;
+    border-color: alpha({pal['accent_hex']}, 0.45);
 }}
-
-button:not(.flat):not(.titlebutton):active,
-button:not(.flat):not(.titlebutton):checked,
-button.suggested-action {{
+window:not(.xfce4-panel) button:not(.flat):not(.titlebutton):active,
+dialog button:not(.flat):not(.titlebutton):active,
+messagedialog button:not(.flat):not(.titlebutton):active,
+window:not(.xfce4-panel) button:not(.flat):not(.titlebutton):checked,
+dialog button:not(.flat):not(.titlebutton):checked,
+messagedialog button:not(.flat):not(.titlebutton):checked {{
     background-color: {pal['bg_3']};
     border-color: {pal['accent_hex']};
     color: {pal['accent_hex']};
 }}
+window:not(.xfce4-panel) button.suggested-action:not(.flat),
+dialog button.suggested-action:not(.flat),
+messagedialog button.suggested-action:not(.flat) {{
+    background-color: {pal['accent_hex']};
+    border-color: {pal['accent_hex']};
+    color: {pal['bg_0']};
+}}
+window:not(.xfce4-panel) button.flat,
+dialog button.flat,
+messagedialog button.flat {{ background-color: transparent; border-color: transparent; }}
+window:not(.xfce4-panel) button:disabled,
+dialog button:disabled,
+messagedialog button:disabled {{ opacity: 0.65; }}
+
 
 /* Clean Modern Tabs (Notebooks) */
 notebook > header {{
@@ -484,7 +593,7 @@ notebook > header > tabs > tab {{
     padding: 3px 11px;
     min-height: 23px;
     margin: 0 2px;
-    border-radius: 5px 5px 0 0;
+    border-radius: 8px;
     border: none;
     box-shadow: none;
 }}
@@ -739,7 +848,7 @@ vte-terminal {{
 /* --- 6. Client-Side Decorated (CSD) Windows, Menus & Tooltips --- */
 window.csd:not(.maximized):not(.fullscreen):not(.tiled),
 window.csd:not(.maximized):not(.fullscreen):not(.tiled) decoration {{
-    border-radius: 10px;
+    border-radius: 12px;
     border: 1px solid {pal['border_hex']};
 }}
 
@@ -759,7 +868,7 @@ popover.background,
 tooltip.background {{
     background-color: {pal['bg_1']};
     border: 1px solid {pal['border_hex']};
-    border-radius: 9px;
+    border-radius: 12px;
     color: {pal['fg_hex']};
     padding: 4px;
 }}
@@ -777,11 +886,113 @@ menuitem:hover {{
 """
 
 
+
+GTK_COLOR_NAMES = {
+    'bg_0': '@theme_bg_color', 'bg_1': '@theme_base_color',
+    'bg_2': '@galinia_surface_alt', 'bg_3': '@theme_selected_bg_color',
+    'fg_hex': '@theme_fg_color', 'sub_hex': '@galinia_muted',
+    'border_hex': '@borders', 'accent_hex': '@theme_selected_fg_color',
+}
+
+
+def symbolic_gtk_colors(css, palette):
+    for key, name in GTK_COLOR_NAMES.items():
+        css = css.replace(palette[key], name)
+    return css
+
+
+def build_native_overrides(pal: dict):
+    # User-priority CSS is needed for utilities which install their own
+    # application-priority styling. Keep this layer limited to native surfaces.
+    pal = GTK_COLOR_NAMES
+    return f"""
+/* Galinia native dialog/component layer: one palette, above app theme resets. */
+dialog.background, messagedialog.background {{
+    background-image: none;
+    background-color: {pal['bg_0']};
+    color: {pal['fg_hex']};
+    border: 1px solid {pal['border_hex']};
+    border-radius: 16px;
+}}
+.dialog-vbox, .dialog-action-area,
+dialog > box, messagedialog > box,
+popover.background > box {{
+    background-image: none;
+    background-color: transparent;
+}}
+.dialog-action-area {{ padding: 10px 14px; }}
+.dialog-action-area button {{ border-radius: 10px; padding: 7px 16px; }}
+.xfsm-logout-dialog.keycap {{
+    background-image: none;
+    background-color: transparent;
+    color: {pal['fg_hex']};
+    border: none;
+    border-radius: 20px;
+    padding: 0;
+    box-shadow: none;
+    font-family: "Noto Sans", sans-serif;
+    font-size: 13px;
+}}
+.xfsm-logout-dialog.keycap > box {{
+    background-image: none;
+    background-color: {pal['bg_0']};
+    color: {pal['fg_hex']};
+    border: 1px solid {pal['border_hex']};
+    border-radius: 20px;
+    padding: 16px;
+}}
+.xfsm-logout-dialog .dialog-vbox,
+.xfsm-logout-dialog .dialog-action-area {{ background-color: transparent; }}
+.xfsm-logout-dialog .xfsm-logout-label {{ color: {pal['fg_hex']}; padding: 4px 0 12px; }}
+.xfsm-logout-dialog separator {{ background-color: {pal['border_hex']}; min-height: 1px; opacity: 0.45; }}
+.xfsm-logout-dialog.keycap .xfsm-logout-buttons button:not(.titlebutton) {{
+    background-image: none;
+    background-color: {pal['bg_1']};
+    color: {pal['fg_hex']};
+    border: 1px solid {pal['border_hex']};
+    border-radius: 14px;
+    padding: 12px 14px;
+    min-width: 84px;
+    min-height: 76px;
+    box-shadow: none;
+}}
+.xfsm-logout-dialog.keycap .xfsm-logout-buttons button:not(.titlebutton):hover {{
+    background-color: {pal['bg_2']};
+    border-color: {pal['accent_hex']};
+}}
+.xfsm-logout-dialog.keycap .xfsm-logout-buttons button:not(.titlebutton):focus {{
+    outline: 2px solid {pal['accent_hex']};
+    outline-offset: 2px;
+}}
+.xfsm-logout-dialog.keycap .xfsm-logout-buttons button:not(.titlebutton):disabled {{
+    background-color: {pal['bg_0']};
+    color: {pal['sub_hex']};
+    border-color: alpha({pal['border_hex']}, 0.5);
+    opacity: 0.45;
+}}
+.xfsm-logout-dialog .xfsm-logout-buttons image {{ -gtk-icon-transform: scale(0.82); }}
+.xfsm-logout-dialog .dialog-action-area button {{ background-image: none; background-color: {pal['bg_2']}; color: {pal['fg_hex']}; border: 1px solid {pal['border_hex']}; border-radius: 10px; padding: 7px 18px; }}
+/* Native settings and chooser containers must not restore light/square blocks. */
+filechooser, filechooser .view, .xfce4-settings-manager {{ background-color: {pal['bg_0']}; color: {pal['fg_hex']}; }}
+filechooser placessidebar, stacksidebar list {{ background-color: {pal['bg_1']}; color: {pal['fg_hex']}; }}
+stacksidebar row {{ border-radius: 8px; padding: 7px 10px; }}
+stacksidebar row:selected {{ background-color: {pal['bg_3']}; color: {pal['accent_hex']}; }}
+frame > border {{ border: 1px solid {pal['border_hex']}; border-radius: 10px; box-shadow: none; }}
+expander title {{ padding: 6px 8px; color: {pal['fg_hex']}; }}
+expander arrow {{ color: {pal['accent_hex']}; }}
+combobox button {{ border-radius: 9px; }}
+menu, .context-menu, popover.background {{ background-color: {pal['bg_1']}; color: {pal['fg_hex']}; border: 1px solid {pal['border_hex']}; border-radius: 12px; }}
+menuitem {{ border-radius: 7px; padding: 6px 10px; }}
+menuitem:hover {{ background-color: {pal['bg_3']}; color: {pal['accent_hex']}; }}
+tooltip.background {{ background-color: {pal['bg_1']}; color: {pal['fg_hex']}; border: 1px solid {pal['border_hex']}; border-radius: 9px; padding: 7px 10px; }}
+"""
+
+
 def patch_base_gtk_theme(pal: dict):
     # GTK's bundled base supplies scalable state glyphs and complete keyboard,
     # disabled, hover, focus and accessibility behavior. No bitmap theme assets.
     base = '@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");\n'
-    atomic_write(GTK3_THEME_DIR / "gtk.css", base + build_custom_gtk3_css(pal))
+    atomic_write(GTK3_THEME_DIR / "gtk.css", base + build_custom_gtk3_css(pal) + build_native_overrides(pal))
 
 
 def write_user_gtk_css(pal: dict):
@@ -789,6 +1000,11 @@ def write_user_gtk_css(pal: dict):
     USER_GTK3_CSS.parent.mkdir(parents=True, exist_ok=True)
     # A few legacy utilities load their own application-priority notebook CSS.
     gtk3_compat = f"""
+headerbar .title, headerbar .subtitle,
+.titlebar .title, .titlebar .subtitle {{
+    opacity: 0;
+    text-shadow: none;
+}}
 headerbar, .titlebar {{
     min-height: 28px;
     padding: 0 6px;
@@ -835,14 +1051,14 @@ notebook > header > tabs > tab {{
     color: {pal['sub_hex']};
 }}
 notebook > header > tabs > tab:checked {{
-    background: transparent;
+    background: {pal['bg_2']};
     color: {pal['accent_hex']};
     box-shadow: inset 0 -2px {pal['accent_hex']};
 }}
 """
-    atomic_write(USER_GTK3_CSS, gtk3_compat)
+    atomic_write(USER_GTK3_CSS, symbolic_gtk_colors(gtk3_compat, pal) + build_native_overrides(pal))
 
-    gtk4_css = f"""/* Blacklight Wallpaper-Adaptive System Rice (GTK 4.0) */
+    gtk4_css = f"""/* Galinia shared surface and control style (GTK 4.0) */
 @define-color theme_fg_color {pal['fg_hex']};
 @define-color theme_text_color {pal['fg_hex']};
 @define-color theme_bg_color {pal['bg_0']};
@@ -864,7 +1080,7 @@ dialog.background {{
 }}
 
 window.csd:not(.maximized):not(.fullscreen):not(.tiled) {{
-    border-radius: 10px;
+    border-radius: 12px;
     border: 1px solid {pal['border_hex']};
 }}
 
@@ -876,6 +1092,9 @@ headerbar,
     border-bottom: 1px solid {pal['border_hex']};
 }}
 
+headerbar windowtitle .title, headerbar windowtitle .subtitle {{
+    opacity: 0;
+}}
 headerbar > windowhandle > box {{
     min-height: 30px;
     padding: 0 6px;
@@ -910,10 +1129,16 @@ rubberband {{
     transition: none;
 }}
 
+button {{ background-image: none; background-color: {pal['bg_2']}; color: {pal['fg_hex']}; border: 1px solid {pal['border_hex']}; border-radius: 9px; box-shadow: none; }}
+button:hover {{ background-color: {pal['bg_3']}; }}
+button.flat {{ background-color: transparent; border-color: transparent; }}
+button.suggested-action {{ background-color: {pal['accent_hex']}; color: {pal['bg_0']}; }}
+entry {{ background-color: {pal['bg_1']}; color: {pal['fg_hex']}; border: 1px solid {pal['border_hex']}; border-radius: 9px; padding: 5px 10px; }}
+
 popover.background > contents {{
     background-color: {pal['bg_1']};
     border: 1px solid {pal['border_hex']};
-    border-radius: 9px;
+    border-radius: 12px;
     color: {pal['fg_hex']};
 }}
 """
@@ -929,8 +1154,8 @@ def update_xfwm4_theme(pal: dict):
     if not XFWM4_DIR.exists():
         return
 
-    bg_act = pal["bg_0"]
-    bg_inact = pal["bg_0"]
+    bg_act = "#000000"
+    bg_inact = "#000000"
     frame_act = pal["border_hex"]
     frame_inact = pal["bg_2"]
     bot_line = bg_act
@@ -941,15 +1166,15 @@ def update_xfwm4_theme(pal: dict):
 
     themerc = (
         f"# Blacklight-Ultra-Rounded (Sleek Obsidian Window Frame)\n"
-        f"active_text_color={fg_act}\n"
+        f"active_text_color=#000000\n"
         f"active_text_shadow_color=#000000\n"
-        f"inactive_text_color={fg_inact}\n"
+        f"inactive_text_color=#000000\n"
         f"inactive_text_shadow_color=#000000\n"
         f"title_shadow_active=false\n"
         f"title_shadow_inactive=false\n"
         f"full_width_title=true\n"
-        f"title_vertical_offset_active=0\n"
-        f"title_vertical_offset_inactive=0\n"
+        f"title_vertical_offset_active=-1000\n"
+        f"title_vertical_offset_inactive=-1000\n"
         f"button_offset=9\n"
         f"button_spacing=2\n"
         f"shadow_delta_height=0\n"
@@ -1097,18 +1322,39 @@ def update_xfwm4_theme(pal: dict):
     write_btn("hide", "m11 16.5h8v1.5h-8z")
 
 
-def reload_live_desktop():
+def reload_live_desktop(native_settings=None):
+    # Wayland GTK reads desktop/portal settings, not X11's XSettings channel.
+    if native_settings is None:
+        source = Gio.SettingsSchemaSource.get_default()
+        schema = source.lookup('org.gnome.desktop.interface', True) if source else None
+        native_settings = Gio.Settings.new_full(schema, None, None) if schema else None
     # Identical aliases trigger reload without transient font/geometry changes.
     for channel, prop, base in [
-        ("xsettings", "/Net/ThemeName", "Blacklight-Ultra"),
-        ("xfwm4", "/general/theme", "Blacklight-Ultra-Rounded"),
+        ("xsettings", "/Net/ThemeName", "Galinia"),
+        ("xfwm4", "/general/theme", "Galinia"),
     ]:
         current = subprocess.check_output(
             ["xfconf-query", "-c", channel, "-p", prop], text=True, timeout=5
         ).strip()
+        if channel == 'xsettings' and native_settings is not None:
+            current = native_settings.get_string('gtk-theme')
         alias = base + "-Live"
         target = base if current == alias else alias
         subprocess.run(["xfconf-query", "-c", channel, "-p", prop, "-s", target],
+                       check=True, timeout=5)
+        if channel == 'xsettings' and native_settings is not None:
+            if not native_settings.set_string('gtk-theme', target):
+                raise RuntimeError('Native Wayland theme preference could not be updated.')
+            Gio.Settings.sync()
+
+    # Notifyd caches its theme provider; changing the generated file alone does
+    # not refresh it. Only toggle our aliases, preserving user-selected themes.
+    notify = subprocess.run(['xfconf-query', '-c', 'xfce4-notifyd', '-p', '/theme'],
+                            capture_output=True, text=True, timeout=5)
+    current = notify.stdout.strip()
+    if notify.returncode == 0 and current in ('Galinia', 'Galinia-Live'):
+        target = 'Galinia' if current == 'Galinia-Live' else 'Galinia-Live'
+        subprocess.run(['xfconf-query', '-c', 'xfce4-notifyd', '-p', '/theme', '-s', target],
                        check=True, timeout=5)
 
 
@@ -1126,8 +1372,28 @@ def update_terminal_palette(pal: dict):
         subprocess.run(
             ["xfconf-query", "-c", "xfce4-terminal", "-p", f"/{key}",
              "-n", "-t", "string", "-s", value],
-            check=True,
+            check=True, timeout=5,
         )
+
+
+
+def update_kitty_palette(pal):
+    directory = HOME / ".config/kitty"
+    if not (directory / "kitty.conf").is_file():
+        return
+    if "# galinia-color-mode: fixed" in (directory / "kitty.conf").read_text():
+        return
+    colors = {
+        "background": pal["bg_0"], "foreground": pal["fg_hex"],
+        "cursor": pal["accent_hex"], "cursor_text_color": pal["bg_0"],
+        "selection_background": pal["bg_3"], "selection_foreground": pal["fg_hex"],
+    }
+    atomic_write(directory / "colors.conf", "".join(
+        f"{name} {value}\n" for name, value in colors.items()
+    ))
+    # Kitty supports SIGUSR1 for reloading configuration in existing windows.
+    subprocess.run(["pkill", "-USR1", "-u", str(os.getuid()), "-x", "kitty"],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
 
 
 def update_labwc_theme(pal):
@@ -1138,16 +1404,29 @@ def update_labwc_theme(pal):
         "window.titlebar.padding.height": "2",
         "window.button.height": "24",
         "window.button.width": "27",
-        "window.active.title.bg.color": pal["bg_0"],
-        "window.inactive.title.bg.color": pal["bg_0"],
+        "window.active.title.bg.color": "#000000",
+        "window.inactive.title.bg.color": "#000000",
         "window.active.title.bg": "Solid",
         "window.inactive.title.bg": "Solid",
         "window.label.text.justify": "center",
+        "osd.bg.color": "#151b24f5",
+        "osd.border.width": "1",
+        "osd.border.color": pal["border_hex"],
+        "osd.window-switcher.style-thumbnail.width.max": "85%",
+        "osd.window-switcher.style-thumbnail.padding": "16",
+        "osd.window-switcher.style-thumbnail.item.width": "240",
+        "osd.window-switcher.style-thumbnail.item.height": "190",
+        "osd.window-switcher.style-thumbnail.item.padding": "12",
+        "osd.window-switcher.style-thumbnail.item.icon.size": "32",
+        "osd.window-switcher.style-thumbnail.item.active.border.width": "2",
+        "osd.window-switcher.style-thumbnail.item.active.border.color": pal["accent_hex"],
+        "osd.window-switcher.style-thumbnail.item.active.bg.color": pal["bg_3"],
+        "osd.label.text.color": pal["fg_hex"],
         "window.button.hover.bg.corner-radius": "8",
-        "window.active.border.color": pal["bg_3"],
-        "window.inactive.border.color": pal["bg_1"],
-        "window.active.label.text.color": pal["fg_hex"],
-        "window.inactive.label.text.color": pal["fg_hex"],
+        "window.active.border.color": "#000000",
+        "window.inactive.border.color": "#000000",
+        "window.active.label.text.color": "#000000",
+        "window.inactive.label.text.color": "#000000",
         "window.active.button.unpressed.image.color": pal["accent_hex"],
         "window.inactive.button.unpressed.image.color": pal["fg_hex"],
     }
@@ -1160,14 +1439,16 @@ def update_labwc_theme(pal):
 
 def sync_now() -> dict:
     wp = get_active_wallpaper()
-    pal = extract_palette_from_wallpaper(wp)
+    pal = preferences.apply_palette(extract_palette_from_wallpaper(wp), preferences.load())
     PALETTE_DIR.mkdir(parents=True, exist_ok=True)
     atomic_write(PALETTE_JSON, json.dumps(pal, indent=2))
     patch_base_gtk_theme(pal)
     write_user_gtk_css(pal)
+    atomic_write(HOME / ".local/share/themes/Galinia/xfce-notify-4.0/gtk.css", theme_css(pal))
     update_xfwm4_theme(pal)
     update_labwc_theme(pal)
     update_terminal_palette(pal)
+    update_kitty_palette(pal)
     reload_live_desktop()
     print(f"Synced system theme to wallpaper: {wp.name} (mono={pal['is_mono']}, bg={pal['bg_0']}, accent={pal['accent_hex']})", flush=True)
     return pal
@@ -1184,7 +1465,8 @@ def watch_loop():
         pending[0] = 0
         try:
             wp = get_active_wallpaper()
-            signature = (str(wp), wp.stat().st_mtime_ns)
+            settings = preferences.load()
+            signature = (str(wp), wp.stat().st_mtime_ns, settings['accent_mode'], settings['fixed_accent'])
             share_wallpaper(channel, wp, mirrored)
             if signature != last[0]:
                 sync_now()
@@ -1206,6 +1488,19 @@ def watch_loop():
         pending[0] = GLib.timeout_add(350, refresh)
 
     channel.connect("property-changed", changed)
+    directory = preferences.config_path().parent
+    directory.mkdir(parents=True, exist_ok=True)
+    monitor = Gio.File.new_for_path(str(directory)).monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
+
+    def preference_changed(monitor, file, other_file, event):
+        names = [item.get_basename() for item in (file, other_file) if item is not None]
+        if preferences.config_path().name not in names:
+            return
+        if pending[0]:
+            GLib.source_remove(pending[0])
+        pending[0] = GLib.timeout_add(350, refresh)
+
+    monitor.connect('changed', preference_changed)
     refresh()
     GLib.MainLoop().run()
 

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Galinia
+Type=X-GNOME-Metatheme
+Comment=Galinia charcoal surfaces and wallpaper accents
+
+[X-GNOME-Metatheme]
+GtkTheme=Galinia
+IconTheme=Papirus-Dark
+CursorTheme=Blacklight-Chibi
