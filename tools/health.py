@@ -5,9 +5,11 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 
 import install
+import repair_firefox_apparmor
 
 
 def unit_state(unit, user=False):
@@ -65,8 +67,70 @@ def portal_capture_result(value):
                       else 'no capture sources advertised or portal unavailable'}
 
 
+
+def sandbox_process_result(name, label, restricted, setuid_helper=False, disabled=False):
+    result = {'name': 'App sandbox: ' + name, 'status': 'info'}
+    if disabled:
+        result.update(status='warn', detail='running with --no-sandbox; review its launcher')
+    elif restricted and label == 'unconfined' and not setuid_helper:
+        result.update(status='warn', detail='user namespaces restricted but no app profile attached; '
+                      'check AppArmor loading and test a fresh menu launch')
+    else:
+        result['detail'] = ('profile: ' + label + '; this does not prove renderer confinement or menu startup')
+    return result
+
+
+def app_sandbox_checks(proc=Path('/proc')):
+    """Inspect our running browsers without reading or printing their arguments/data."""
+    try:
+        restricted = Path('/proc/sys/kernel/apparmor_restrict_unprivileged_userns').read_text().strip() == '1'
+    except OSError:
+        restricted = False
+    results, seen = [], set()
+    if restricted:
+        try:
+            if repair_firefox_apparmor.BROKEN in repair_firefox_apparmor.PROFILE.read_text():
+                results.append({'name': 'Firefox AppArmor attachment', 'status': 'warn',
+                                'detail': 'known upstream matching bug; preview tools/repair_firefox_apparmor.py; '
+                                          'a loaded profile alone does not prove attachment'})
+        except OSError:
+            pass
+    try:
+        processes = list(proc.iterdir())
+    except OSError:
+        return [{'name': 'App sandbox inspection', 'status': 'info', 'detail': 'process information unavailable'}]
+    for process in processes:
+        try:
+            if not process.name.isdigit() or process.stat().st_uid != os.getuid():
+                continue
+            executable = process.joinpath('exe').readlink()
+            # Updated programs can keep an old deleted inode until restarted.
+            executable = Path(str(executable).removesuffix(' (deleted)'))
+            if 'crashpad' in executable.name or executable.name == 'chrome-sandbox':
+                continue
+            helper = executable.parent / 'chrome-sandbox'
+            if not (executable.name.lower() in ('firefox', 'firefox-bin', 'chatgpt') or helper.is_file()):
+                continue
+            label = process.joinpath('attr/current').read_text().strip()
+            arguments = process.joinpath('cmdline').read_bytes().split(b'\0')
+            disabled = b'--no-sandbox' in arguments
+            key = (str(executable), label, disabled)
+            if key in seen:
+                continue
+            seen.add(key)
+            valid_helper = False
+            if helper.is_file():
+                mode = helper.stat()
+                valid_helper = (mode.st_uid == 0 and bool(mode.st_mode & stat.S_ISUID)
+                                and not bool(mode.st_mode & (stat.S_IWGRP | stat.S_IWOTH)))
+            results.append(sandbox_process_result(executable.name, label, restricted, valid_helper, disabled))
+        except OSError:
+            continue  # Processes may exit while /proc is being inspected.
+    return sorted(results, key=lambda row: (row['name'], row['detail']))
+
+
 def collect():
-    checks = []
+    checks = app_sandbox_checks()
     missing = install.package_status()
     checks.append({'name': 'Everyday package baseline', 'status': 'warn' if missing else 'ok',
                    'detail': 'missing: ' + ', '.join(missing) if missing else 'all baseline packages installed'})

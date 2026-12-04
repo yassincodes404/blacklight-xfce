@@ -84,3 +84,36 @@ Follow-up implementation and its remaining qualification steps are recorded in
 an advertised capture source; session lifecycle fixes were deployed and survived
 a subsequent reference-machine reboot. Interactive locking still requires the
 packaged providers and password verification.
+
+
+## Application sandbox follow-up — 2026-12-05
+
+OhMyGame 0.0.0-beta.5.14 initially passed a build-shell GUI check but aborted from
+its menu entry: the build shell inherited `chatgpt`, while normal startup had no
+matching user-namespace permission and its user-local SUID helper was not usable.
+The installed `ohmygame-local` AppArmor rule now matches the versioned executable.
+A fresh user-manager launch attached to `ohmygame-local`, stayed running and
+rendered the application interface. Packaged daemon/API/MCP tests alone are not
+sufficient evidence for graphical startup. Its local source checkout includes
+`packaging/linux/ohmygame-local.apparmor` and installation instructions.
+
+Motrix (`/opt/Motrix/motrix`) and ZCode (`/opt/ZCode/zcode`) were separately started
+with isolated test data from the user manager and attached to `motrix` and
+`zcode`. Test instances were closed. The existing ChatGPT and Discord processes
+were observed under `chatgpt` and `discord`; those observations are not fresh-start
+tests or renderer sandbox audits. ArtCraft/PdfCraft AppImages and VSRustium use
+native/WebKit components rather than Electron's `chrome-sandbox` layout, so the
+OhMyGame helper repair is not applied to them. Godot and Aseprite are native apps.
+
+The Mozilla Firefox `.deb` exposed upstream AppArmor issue 660: the supplied
+profile loaded but its attachment pattern never matched. Reloading alone did
+not fix it. The exact upstream MR 2184 attachment correction was applied with a
+backup and without changing its other rules. A new isolated Firefox process
+then attached to `firefox`, with no `CanCreateUserNamespace` error. The user's
+existing browser was not restarted and retains its old label until relaunched.
+
+The read-only health report now exposes this known profile defect, bare
+unconfined running browsers under restricted namespaces, and disabled sandbox
+flags. A named profile is reported as information, not proof of renderer
+isolation. Global user-namespace restrictions and Chromium sandboxing remain
+enabled. This audit does not qualify every optional app, driver or ISO install.

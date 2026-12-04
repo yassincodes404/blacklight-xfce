@@ -46,3 +46,23 @@ class HealthTests(unittest.TestCase):
         for value in ['u 0', '', 'bad response']:
             self.assertEqual(health.portal_capture_result(value)['status'], 'warn')
         self.assertEqual(health.portal_capture_result('u 1')['status'], 'info')
+
+
+class SandboxHealthTests(unittest.TestCase):
+    def test_restricted_unconfined_process_is_a_warning(self):
+        result = health.sandbox_process_result('ohmygame', 'unconfined', True)
+        self.assertEqual(result['status'], 'warn')
+        self.assertIn('fresh menu launch', result['detail'])
+
+    def test_named_profile_does_not_claim_menu_startup_passed(self):
+        result = health.sandbox_process_result('ohmygame', 'ohmygame-local (unconfined)', True)
+        self.assertEqual(result['status'], 'info')
+        self.assertIn('does not prove', result['detail'])
+
+    def test_real_setuid_helper_is_not_mistaken_for_missing_namespace_permission(self):
+        self.assertEqual(health.sandbox_process_result('app', 'unconfined', True, True)['status'], 'info')
+
+    def test_disabled_sandbox_warns_even_with_an_app_profile(self):
+        result = health.sandbox_process_result('app', 'app (unconfined)', True, disabled=True)
+        self.assertEqual(result['status'], 'warn')
+        self.assertIn('--no-sandbox', result['detail'])

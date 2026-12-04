@@ -46,6 +46,29 @@ network requests, changes no service state and reports missing hardware such
 as a Bluetooth adapter separately. A readiness warning produces exit status 1.
 Review the report instead of treating it as an automatic repair tool.
 
+The report also checks running browser/Electron app labels when Ubuntu restricts
+user namespaces, and warns about `--no-sandbox` launch flags. Named profiles are
+reported as information; they do not prove renderer sandboxing or menu startup.
+A running process with a bare `unconfined` label and no suitable SUID helper needs
+review. Existing processes retain their old labels after policy repairs.
+
+Firefox's supplied profile can compile and load successfully but fail to attach
+because of [AppArmor issue 660](https://gitlab.com/apparmor/apparmor/-/issues/660).
+`python3 tools/repair_firefox_apparmor.py` previews the
+[upstream correction](https://gitlab.com/apparmor/apparmor/-/merge_requests/2184).
+From a normal terminal, `sudo python3 tools/repair_firefox_apparmor.py --apply`
+validates and backs up the known affected rule, reloads it, and restores the old
+file if loading fails. Unknown/custom patterns are left for review. Test a fresh
+Firefox process and inspect its `/proc/<pid>/attr/current` label before restarting
+an existing browser. No global sandbox restrictions are disabled.
+
+Locally built Electron apps need matching install-path AppArmor rules or a
+properly packaged sandbox helper. For each release, test startup from the normal
+application menu/user manager: a successful build or a launch inherited from
+Codex's profile is insufficient. Record the executable path, actual process
+label, renderer startup and any kernel namespace denials. Check optional apps
+separately; do not grant namespace access to every home-directory executable.
+
 ## Flameshot
 
 Use Ctrl+C to copy a capture, Ctrl+V to paste into an image-capable application,
